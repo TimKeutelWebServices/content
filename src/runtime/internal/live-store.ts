@@ -168,7 +168,7 @@ export async function diffEnvironments(db: Queryable, from: string, to: string, 
     FROM ${f}.${FILES_TABLE} a FULL OUTER JOIN ${t}.${FILES_TABLE} b ON a.path = b.path
     WHERE (a.path IS NULL OR b.path IS NULL OR a.content <> b.content)
       AND starts_with(coalesce(a.path, b.path), $1)
-    ORDER BY 1 COLLATE "C"`, [prefix])
+    ORDER BY coalesce(a.path, b.path) COLLATE "C"`, [prefix])
   return rows
 }
 
