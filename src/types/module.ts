@@ -196,6 +196,23 @@ export interface ModuleOptions {
     }
   }
 
+  /**
+   * Live content: the production database is the source of truth, not the build.
+   *
+   * - the server never re-imports the build's dump (`integrityCheck` off) —
+   *   tables are created and filled by `nuxt-content-live materialize`;
+   * - `/__nuxt_content/<collection>/sql_dump.txt` is served at runtime from the
+   *   `_content_dump` table instead of being prerendered, so Nuxt Studio's
+   *   baseline follows the database;
+   * - the browser does not cache that dump in localStorage (the cache key is
+   *   the build checksum, which no longer changes with the content).
+   *
+   * Development (`nuxt dev`) keeps reading the files. See POSTGRES-LIVE.md.
+   *
+   * @default false
+   */
+  live?: boolean
+
   experimental?: {
     /**
      * Use Node.js native SQLite bindings instead of `better-sqlite3` if available
@@ -227,10 +244,15 @@ export interface RuntimeConfig {
     database: D1DatabaseConfig | SqliteDatabaseConfig | PostgreSQLDatabaseConfig | PGliteDatabaseConfig | LibSQLDatabaseConfig
     localDatabase: SqliteDatabaseConfig | PGliteDatabaseConfig | LibSQLDatabaseConfig
     integrityCheck: boolean
+    live?: boolean
   }
 }
 
 export interface PublicRuntimeConfig {
+  content?: {
+    wsUrl?: string
+    live?: boolean
+  }
   preview: {
     api?: string
     iframeMessagingAllowedOrigins?: string

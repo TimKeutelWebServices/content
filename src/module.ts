@@ -65,6 +65,7 @@ const moduleDefaults: Partial<ModuleOptions> = {
       json: true,
     },
   },
+  live: false,
   experimental: {
     nativeSqlite: false,
   },
@@ -182,7 +183,8 @@ export default defineNuxtModule<ModuleOptions>({
     }
 
     manifest.collections.forEach((collection) => {
-      if (!collection.private) {
+      // Live content serves the dump from the database at runtime (presets/node/database-handler).
+      if (!collection.private && !options.live) {
         const key = `/__nuxt_content/${collection.name}/sql_dump.txt`
         nuxt.options.routeRules![key] = { ...nuxt.options.routeRules![key], prerender: true }
       }
@@ -237,13 +239,16 @@ export default defineNuxtModule<ModuleOptions>({
       // Module Options
       nuxt.options.runtimeConfig.public.content = {
         wsUrl: '',
+        live: Boolean(options.live),
       }
       nuxt.options.runtimeConfig.content = {
         databaseVersion,
         version,
         database: options.database,
         localDatabase: options._localDatabase!,
-        integrityCheck: true,
+        // Live content: the database is the source, the build's dump must never overwrite it.
+        integrityCheck: !options.live,
+        live: Boolean(options.live),
       } as never
     })
 

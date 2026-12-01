@@ -104,8 +104,12 @@ async function loadCollectionDatabase<T>(collection: T) {
     checksumState = 'missing'
   }
 
+  // Live content changes without a new build, so the build checksum is no
+  // valid cache key for the dump: always fetch it fresh (see POSTGRES-LIVE.md).
+  const cacheDump = !import.meta.dev && !isLiveContent()
+
   if (checksumState !== 'matched') {
-    if (!import.meta.dev) {
+    if (cacheDump) {
       const localCacheVersion = window.localStorage.getItem(`content_${checksumId}`)
       if (localCacheVersion === checksums[String(collection)]) {
         compressedDump = window.localStorage.getItem(`content_${dumpId}`)
@@ -114,7 +118,7 @@ async function loadCollectionDatabase<T>(collection: T) {
 
     if (!compressedDump) {
       compressedDump = await fetchDatabase(undefined, String(collection))
-      if (!import.meta.dev) {
+      if (cacheDump) {
         try {
           window.localStorage.setItem(`content_${checksumId}`, checksums[String(collection)]!)
           window.localStorage.setItem(`content_${dumpId}`, compressedDump!)
@@ -143,4 +147,9 @@ async function loadCollectionDatabase<T>(collection: T) {
   }
 
   return db
+}
+
+function isLiveContent(): boolean {
+  const config = (window as { __NUXT__?: { config?: { public?: { content?: { live?: boolean } } } } }).__NUXT__?.config
+  return Boolean(config?.public?.content?.live)
 }
