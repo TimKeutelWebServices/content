@@ -1,0 +1,107 @@
+# Publishes the built package to the `content-postgres-dist` branch.
+#
+# This fork is not published to npm — projects install it straight from git.
+# Yarn 1 runs a git dependency's `prepare` script but not its `prepack`, and
+# building the module needs its full dev dependencies, which is far too much
+# to do inside a site's Docker build. So the artifact is built here:
+# `content-postgres-dist` is `content-postgres` plus one commit carrying
+# `dist/`. Consumers pin a commit of that branch in their lockfile.
+#
+# Same approach as nuxt-studio's `carlos-dist` workflow in the sibling fork.
+name: content-postgres-dist
+
+on:
+  push:
+    branches: [content-postgres]
+  workflow_dispatch:
+
+concurrency:
+  group: content-postgres-dist
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Unique version per build, so a consumer's lockfile shows which build it pins.
+      - name: Stamp build version
+        run: |
+          set -eu
+          BASE=$(node -p "require('./package.json').version.split('-')[0]")
+          VERSION="${BASE}-live.${{ github.run_number }}"
+          npm pkg set version="$VERSION"
+          echo "BUILD_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "::notice::content-postgres-dist build version $VERSION"
+
+      # The unit tests import the module through the generated .nuxt tsconfig,
+      # which only the stub build + prepare write (`dev:prepare` without the
+      # playground and docs).
+      - run: pnpm exec nuxt-module-build build --stub
+      - run: pnpm exec nuxt-module-build prepare
+
+      - run: pnpm exec eslint src test/unit bin
+
+      # Unit tests only: the fixture suites build whole Nuxt apps and are
+      # upstream's job; the fork's changes are covered in test/unit.
+      - run: pnpm exec vitest run test/unit
+
+      - run: pnpm run prepack
+
+      - name: Verify build output
+        run: |
+          set -eu
+          for f in dist/module.mjs dist/live.mjs dist/runtime/internal/connectors/postgresql.js dist/runtime/presets/node/database-handler.js; do
+            test -s "$f" || { echo "::error::missing or empty $f"; exit 1; }
+          done
+          grep -q "nuxt-content-postgresql" dist/runtime/internal/connectors/postgresql.js \
+            || { echo "::error::own PostgreSQL connector missing from dist"; exit 1; }
+          sha256sum dist/module.mjs dist/live.mjs > "$RUNNER_TEMP/dist.sha256"
+
+      # Only ever appended to, never rewritten: a consumer pins a commit of it,
+      # and a force-push would orphan exactly that commit.
+      - name: Publish content-postgres-dist
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # dist/ is gitignored here but tracked on the dist branch; a checkout
+          # would overwrite the fresh build with the previous one. Move it out first.
+          rm -rf "$RUNNER_TEMP/dist"
+          mv dist "$RUNNER_TEMP/dist"
+          git checkout -- .
+
+          if git ls-remote --exit-code --heads origin content-postgres-dist >/dev/null 2>&1; then
+            git fetch --no-tags origin content-postgres-dist
+            git checkout -B content-postgres-dist origin/content-postgres-dist
+          else
+            git checkout -B content-postgres-dist "$GITHUB_SHA"
+          fi
+
+          git read-tree -u --reset "$GITHUB_SHA"
+          rm -rf dist
+          mv "$RUNNER_TEMP/dist" dist
+          npm pkg set version="$BUILD_VERSION"
+
+          sha256sum -c "$RUNNER_TEMP/dist.sha256" \
+            || { echo "::error::dist was overwritten between build and publish"; exit 1; }
+
+          git add -f dist
+          git add package.json
+          git commit -m "build: dist for ${GITHUB_SHA} (${BUILD_VERSION})"
+          git push origin content-postgres-dist

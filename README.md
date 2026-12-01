@@ -1,3 +1,7 @@
+> **TKWS fork, branch `content-postgres`:** Nuxt Content with PostgreSQL as the live source of
+> content — changes go online without a rebuild. See [POSTGRES-LIVE.md](./POSTGRES-LIVE.md)
+> (German) and the skill in `.claude/skills/nuxt-content-live/`.
+
 [![nuxt-content-social-card](./.github/social-card.png)](https://content.nuxt.com)
 
 # Nuxt Content
