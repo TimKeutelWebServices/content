@@ -6,6 +6,7 @@ import {
   addTypeTemplate,
   addImports,
   addServerImports,
+  addServerHandler,
   addPlugin,
   hasNuxtModule,
   updateTemplates,
@@ -144,6 +145,21 @@ export default defineNuxtModule<ModuleOptions>({
       { name: 'queryCollectionItemSurroundings', from: resolver.resolve('./runtime/nitro') },
     ])
     addComponent({ name: 'ContentRenderer', filePath: resolver.resolve('./runtime/components/ContentRenderer.vue') })
+
+    // Live content: store API for Nuxt Studio, promotion, cache invalidation (POSTGRES-LIVE.md).
+    if (options.live) {
+      addServerImports([
+        { name: 'useContentLive', from: resolver.resolve('./runtime/server/live/useContentLive') },
+        { name: 'markCacheStale', as: 'markContentCacheStale', from: resolver.resolve('./runtime/server/live/useContentLive') },
+      ])
+      for (const [name, method] of [['files', 'get'], ['diff', 'get'], ['status', 'get'], ['commit', 'post'], ['promote', 'post'], ['invalidate', 'post']] as const) {
+        addServerHandler({
+          route: `/__nuxt_content/_live/${name}`,
+          method,
+          handler: resolver.resolve(`./runtime/server/live/routes/${name}.${method}`),
+        })
+      }
+    }
 
     // Add Templates & aliases
     addTemplate(fullDatabaseRawDumpTemplate(manifest))

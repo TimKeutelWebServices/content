@@ -66,7 +66,7 @@ export function isDDL(sql: string): boolean {
  * (`YYYY-MM-DD HH:MM:SS`, compared as text).
  */
 export const ENSURE_DATETIME_DOMAIN = `DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'datetime') THEN
-    CREATE DOMAIN datetime AS text;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE t.typname = 'datetime' AND n.nspname = 'public') THEN
+    CREATE DOMAIN public.datetime AS text;
   END IF;
 END $$;`
