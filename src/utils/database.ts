@@ -39,8 +39,9 @@ export async function resolveDatabaseAdapter(adapter: 'sqlite' | 'bunsqlite' | '
   const databaseConnectors = {
     nodesqlite: 'db0/connectors/node-sqlite',
     bunsqlite: opts.resolver.resolve('./runtime/internal/connectors/bun-sqlite'),
-    postgres: 'db0/connectors/postgresql', // legacy
-    postgresql: 'db0/connectors/postgresql',
+    // Own connector instead of 'db0/connectors/postgresql' — see its header.
+    postgres: opts.resolver.resolve('./runtime/internal/connectors/postgresql'), // legacy
+    postgresql: opts.resolver.resolve('./runtime/internal/connectors/postgresql'),
     libsql: 'db0/connectors/libsql/node',
     d1: 'db0/connectors/cloudflare-d1',
     pglite: 'db0/connectors/pglite',

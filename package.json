@@ -28,6 +28,10 @@
       "import": "./dist/preview.mjs",
       "require": "./dist/preview.cjs"
     },
+    "./live": {
+      "types": "./dist/live.d.mts",
+      "import": "./dist/live.mjs"
+    },
     "./utils": {
       "types": "./dist/runtime/utils/index.d.ts",
       "import": "./dist/runtime/utils/index.js"
@@ -39,7 +43,8 @@
   "main": "./dist/module.cjs",
   "types": "./dist/module.d.mts",
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "scripts": {
     "prepack": "nuxt-module-build build",
@@ -113,6 +118,7 @@
     "@libsql/client": "*",
     "@valibot/to-json-schema": "^1.5.0",
     "better-sqlite3": "^12.5.0",
+    "pg": "^8.0.0",
     "sqlite3": "*",
     "valibot": "^1.2.0"
   },
@@ -133,6 +139,9 @@
       "optional": true
     },
     "@valibot/to-json-schema": {
+      "optional": true
+    },
+    "pg": {
       "optional": true
     }
   },
@@ -163,6 +172,7 @@
     "micromark-util-types": "^2.0.2",
     "nuxt": "^4.5.0",
     "nuxt-llms": "^0.2.0",
+    "pg": "^8.23.1",
     "release-it": "^20.2.1",
     "remark-emoji": "^5.0.2",
     "typescript": "6.0.3",
@@ -185,6 +195,7 @@
     "entries": [
       "./src/module",
       "./src/preview",
+      "./src/live",
       {
         "input": "src/features/",
         "outDir": "dist/features",
@@ -200,7 +211,8 @@
     "externals": [
       "untyped",
       "bun:sqlite",
-      "bun:test"
+      "bun:test",
+      "pg"
     ],
     "rollup": {
       "output": {
@@ -208,5 +220,8 @@
       },
       "emitCJS": true
     }
+  },
+  "bin": {
+    "nuxt-content-live": "./bin/nuxt-content-live.mjs"
   }
 }

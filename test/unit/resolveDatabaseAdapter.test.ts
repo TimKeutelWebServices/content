@@ -46,8 +46,9 @@ describe('resolveDatabaseAdapter', () => {
   })
 
   test('resolves non-sqlite adapters directly without touching the sqlite connector logic', async () => {
-    expect(await resolveDatabaseAdapter('postgresql', { resolver })).toBe('db0/connectors/postgresql')
-    expect(await resolveDatabaseAdapter('postgres', { resolver })).toBe('db0/connectors/postgresql')
+    // PostgreSQL uses the module's own connector (see connectors/postgresql.ts).
+    expect(await resolveDatabaseAdapter('postgresql', { resolver })).toBe('./runtime/internal/connectors/postgresql')
+    expect(await resolveDatabaseAdapter('postgres', { resolver })).toBe('./runtime/internal/connectors/postgresql')
     expect(await resolveDatabaseAdapter('d1', { resolver })).toBe('db0/connectors/cloudflare-d1')
     expect(await resolveDatabaseAdapter('libsql', { resolver })).toBe('db0/connectors/libsql/node')
     expect(await resolveDatabaseAdapter('pglite', { resolver })).toBe('db0/connectors/pglite')
