@@ -25,4 +25,4 @@ export declare function isDDL(sql: string): boolean;
  * `text` stores and sorts the values exactly as SQLite does
  * (`YYYY-MM-DD HH:MM:SS`, compared as text).
  */
-export declare const ENSURE_DATETIME_DOMAIN = "DO $$ BEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'datetime') THEN\n    CREATE DOMAIN datetime AS text;\n  END IF;\nEND $$;";
+export declare const ENSURE_DATETIME_DOMAIN = "DO $$ BEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE t.typname = 'datetime' AND n.nspname = 'public') THEN\n    CREATE DOMAIN public.datetime AS text;\n  END IF;\nEND $$;";

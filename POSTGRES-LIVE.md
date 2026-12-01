@@ -27,13 +27,14 @@ Ziel des Vorhabens:
 
 | Teil | Status |
 |---|---|
-| Eigener PostgreSQL-Connector (Pool, SQLite-Semantik, Fragezeichen-Fix) | ✅ in diesem Branch |
-| Option `content.live` (kein Reimport aus dem Build, Studio-Dump aus der DB, kein Browser-Cache) | ✅ in diesem Branch |
-| Materializer `nuxt-content-live materialize` / `@nuxt/content/live` | ✅ in diesem Branch |
-| Inhalte als Rohtext in der DB (Quelle der Wahrheit, Revisionen) | ⏳ geplant |
-| Umgebungen (preview → prod übernehmen, Rollback) | ⏳ geplant |
-| Seiten-Cache nach Änderung als abgelaufen markieren | ⏳ geplant (heute Sache der App) |
-| Nuxt Studio speichert in die DB statt nach Git | ⏳ geplant, im Studio-Fork |
+| Eigener PostgreSQL-Connector (Pool, SQLite-Semantik, Fragezeichen-Fix) | ✅ |
+| Option `content.live` (kein Reimport aus dem Build, Studio-Dump aus der DB, kein Browser-Cache) | ✅ |
+| Content-Store: Rohtext pro Datei und Umgebung, Revisionen, optimistisches Locking | ✅ |
+| Umgebungen (ein Schema je Umgebung), Diff und Übernehmen (`preview` → `prod`) | ✅ |
+| Materializer aus der DB, Seed von der Platte, Export | ✅ |
+| Seiten-Cache nach Änderung als abgelaufen markieren + Aufwärmen | ✅ |
+| Server-API `useContentLive()` und Routen `/__nuxt_content/_live/*` | ✅ |
+| Nuxt Studio speichert in die DB | ✅ im Studio-Fork (`content-postgres-dist`) |
 
 Im Entwicklungsmodus (`nuxt dev`) ändert sich nichts: Nuxt Content liest weiter die Dateien.
 
@@ -112,6 +113,58 @@ Transaktion; laufende Abfragen sehen den alten oder den neuen Stand, nie einen h
 zum neuen Build. Der Materializer baut die Tabelle neu auf. Läuft er nicht vor dem Start, findet
 der Server keine passende Tabelle und die Seiten bleiben leer.
 
+## Umgebungen und Content-Store
+
+Jede Umgebung ist ein **Schema** in derselben Datenbank (`preview`, `prod`, …). Darin liegen:
+
+| Tabelle | Inhalt |
+|---|---|
+| `_nuxt_content_live_files` | Rohtext jeder Datei (Pfad relativ zum Content-Verzeichnis), `rev` je Datei — **die Quelle** |
+| `_nuxt_content_live_revisions` | jede Änderung (auch Löschungen) mit Autor und Nachricht — die History |
+| `_nuxt_content_live_state` | welche Revision zuletzt materialisiert wurde |
+| `_content_*`, `_content_info` | Nuxt Contents Tabellen, abgeleitet vom Materializer |
+| `_nuxt_content_live_dump` | die Anweisungen, die Nuxt Studio als Ausgangsbasis lädt |
+
+Welche Umgebung ein Server zeigt, bestimmt `NUXT_CONTENT_LIVE_ENV` (Standard `prod`): Der
+Connector setzt `search_path` darauf.
+
+### Umgebungsvariablen
+
+| Variable | Wofür |
+|---|---|
+| `NUXT_CONTENT_DATABASE_URL` | Verbindung (ohne `search_path`) |
+| `NUXT_CONTENT_LIVE_ENV` | Umgebung, die dieser Server zeigt |
+| `NUXT_CONTENT_LIVE_APP_DIR` | Nur auf dem Server, der schreibt: Quellcode + `node_modules` für den Materializer |
+| `NUXT_CONTENT_LIVE_INVALIDATE_<ENV>` | Kommagetrennte Basis-URLs der Server, die `<ENV>` zeigen (z. B. `http://landing`) |
+| `NUXT_CONTENT_LIVE_TOKEN` | Gemeinsames Token für `invalidate` und Skripte (Header `x-nuxt-content-live-token`) |
+| `NUXT_CONTENT_DATABASE_POOL_MAX` | Pool-Größe (Standard 10) |
+
+### Routen (nur mit `live: true`)
+
+| Route | |
+|---|---|
+| `GET /__nuxt_content/_live/files?path=&env=` | Datei + `rev` (ohne `path`: Liste) |
+| `POST /__nuxt_content/_live/commit` | `{ env, message, files: [{ path, content \| null, rev? }] }` — speichert, baut `env` neu, invalidiert; 409 bei veraltetem `rev` |
+| `GET /__nuxt_content/_live/diff?from=preview&to=prod` | was ein Übernehmen ändern würde |
+| `POST /__nuxt_content/_live/promote` | `{ from, to, paths?, message? }` |
+| `GET /__nuxt_content/_live/status?env=` | `revision`, `materializedRevision`, `upToDate` |
+| `POST /__nuxt_content/_live/invalidate` | nur mit Token: eigenen Seiten-Cache als abgelaufen markieren |
+
+Wer darf, entscheidet die App: Ein Nitro-Hook `content:live:authorize` setzt `ctx.allowed`
+(und `ctx.author` für die History); ohne Freigabe antworten die Routen 404. In eigenem
+Server-Code steht dasselbe als `useContentLive()` bereit (`getFile`, `listFiles`, `commit`,
+`diff`, `promote`, `history`, `status`, `materialize`).
+
+### Kommandozeile
+
+```bash
+nuxt-content-live seed --env prod --include "site/**" --if-empty   # erste Migration von der Platte
+nuxt-content-live materialize --env prod                         # Store → Tabellen
+nuxt-content-live diff --from preview --to prod
+nuxt-content-live promote --from preview --to prod
+nuxt-content-live export --env prod --dir ./content              # Store → Dateien (lokale Entwicklung)
+```
+
 ## Gemessen (Spike, eine Site mit 26 URLs + zweite Site mit 19)
 
 | | SQLite (Original) | PostgreSQL (Fork) |
@@ -125,10 +178,8 @@ der Server keine passende Tabelle und die Seiten bleiben leer.
 ## Bekannte Grenzen
 
 - Nur PostgreSQL ist für `live` getestet. Der Dump-Handler ist der des `node`-Presets.
-- Die Inhalte kommen heute noch aus den Dateien des Projekts (der Materializer liest sie von der
-  Platte). Inhalte als Rohtext in der DB und Umgebungen sind der nächste Schritt.
-- Nach einer Änderung muss die App ihren Seiten-Cache (z. B. Nitro-`swr`) selbst als abgelaufen
-  markieren. Das gehört später in dieses Paket.
+- OG-Bilder, die nuxt-og-image selbst im Speicher cacht, sehen eine Änderung erst nach Ablauf
+  ihres Caches.
 - Studios Browser-Parser (comark) ist nicht der Build-Parser (`@nuxtjs/mdc`). Bytegleiche Zeilen
   liefert nur der Materializer.
 

@@ -25,16 +25,20 @@ pg.types.setTypeParser(20, (value: string) => Number.parseInt(value, 10))
 type Options = { url: string } | pg.PoolConfig
 
 export default function postgresqlConnector(opts: Options): Connector<pg.Pool> {
+  // Live content: one schema per environment (POSTGRES-LIVE.md); `public`
+  // stays on the path for the `datetime` domain.
+  const env = process.env.NUXT_CONTENT_LIVE_ENV
   const pool = new pg.Pool({
     ...('url' in opts ? { connectionString: opts.url } : opts),
     max: Number(process.env.NUXT_CONTENT_DATABASE_POOL_MAX || ('max' in opts && opts.max) || 10),
+    ...(env && /^[a-z][a-z0-9_]{0,30}$/.test(env) ? { options: `-c search_path=${env},public` } : {}),
   })
 
   let ready: Promise<unknown> | undefined
   let ddl: Promise<unknown> = Promise.resolve()
 
   async function query(sql: string, params: Primitive[] = []) {
-    ready ||= pool.query(ENSURE_DATETIME_DOMAIN)
+    ready ||= pool.query(ENSURE_DATETIME_DOMAIN).catch(() => {})
     await ready
     const text = sqliteNullOrdering(params.length ? numberPlaceholders(sql) : sql)
     if (isDDL(text)) {

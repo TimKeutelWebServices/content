@@ -40,7 +40,7 @@ export function defineLocalSource(source: CollectionSource | ResolvedCollectionS
     prepare: async ({ rootDir }) => {
       resolvedSource.cwd = source.cwd
         ? String(normalize(source.cwd)).replace(/^~~\//, rootDir)
-        : join(rootDir, 'content')
+        : contentDir(rootDir)
     },
     getKeys: async () => {
       const _keys = await glob(source.include, { cwd: resolvedSource.cwd, ignore: getExcludedSourcePaths(source), dot: true, expandDirectories: false })
@@ -119,7 +119,7 @@ export function defineCSVSource(source: CollectionSource): ResolvedCollectionSou
     prepare: async ({ rootDir }) => {
       resolvedSource.cwd = source.cwd
         ? String(normalize(source.cwd)).replace(/^~~\//, rootDir)
-        : join(rootDir, 'content')
+        : contentDir(rootDir)
     },
     getKeys: async () => {
       const _keys = await glob(source.include, { cwd: resolvedSource.cwd, ignore: getExcludedSourcePaths(source), dot: true, expandDirectories: false })
@@ -179,4 +179,13 @@ export function parseSourceBase(source: CollectionSource) {
     fixed: fixPart || '',
     dynamic: '*' + rest.join('*'),
   }
+}
+
+/**
+ * Default content directory. Live content (POSTGRES-LIVE.md) points it at a
+ * temporary export of the database via NUXT_CONTENT_LIVE_SOURCE_DIR, so the
+ * materializer parses what is stored there rather than the files on disk.
+ */
+function contentDir(rootDir: string) {
+  return process.env.NUXT_CONTENT_LIVE_SOURCE_DIR || join(rootDir, 'content')
 }

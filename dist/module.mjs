@@ -49,7 +49,7 @@ import { provider } from 'std-env';
 import { tmpdir } from 'node:os';
 import { zodToJsonSchema, ignoreOverride } from 'zod-to-json-schema';
 
-const version = "3.15.2-live.1";
+const version = "3.15.2-live.2";
 
 async function downloadGitRepository(url, cwd, auth, ref) {
   const cacheFile = join(cwd, ".content.cache.json");
@@ -1971,7 +1971,7 @@ function defineLocalSource(source) {
     _resolved: true,
     prefix: withoutTrailingSlash(withLeadingSlash(fixed)),
     prepare: async ({ rootDir }) => {
-      resolvedSource.cwd = source.cwd ? String(normalize(source.cwd)).replace(/^~~\//, rootDir) : join(rootDir, "content");
+      resolvedSource.cwd = source.cwd ? String(normalize(source.cwd)).replace(/^~~\//, rootDir) : contentDir(rootDir);
     },
     getKeys: async () => {
       const _keys = await glob(source.include, { cwd: resolvedSource.cwd, ignore: getExcludedSourcePaths(source), dot: true, expandDirectories: false }).catch(() => []);
@@ -2038,7 +2038,7 @@ function defineCSVSource(source) {
     _resolved: true,
     prefix: withoutTrailingSlash(withLeadingSlash(fixed)),
     prepare: async ({ rootDir }) => {
-      resolvedSource.cwd = source.cwd ? String(normalize(source.cwd)).replace(/^~~\//, rootDir) : join(rootDir, "content");
+      resolvedSource.cwd = source.cwd ? String(normalize(source.cwd)).replace(/^~~\//, rootDir) : contentDir(rootDir);
     },
     getKeys: async () => {
       const _keys = await glob(source.include, { cwd: resolvedSource.cwd, ignore: getExcludedSourcePaths(source), dot: true, expandDirectories: false }).catch(() => []);
@@ -2090,6 +2090,9 @@ function parseSourceBase(source) {
     fixed: fixPart || "",
     dynamic: "*" + rest.join("*")
   };
+}
+function contentDir(rootDir) {
+  return process.env.NUXT_CONTENT_LIVE_SOURCE_DIR || join(rootDir, "content");
 }
 
 const infoStandardSchema = {
@@ -3157,6 +3160,19 @@ const module$1 = defineNuxtModule({
       { name: "queryCollectionItemSurroundings", from: resolver.resolve("./runtime/nitro") }
     ]);
     addComponent({ name: "ContentRenderer", filePath: resolver.resolve("./runtime/components/ContentRenderer.vue") });
+    if (options.live) {
+      addServerImports([
+        { name: "useContentLive", from: resolver.resolve("./runtime/server/live/useContentLive") },
+        { name: "markCacheStale", as: "markContentCacheStale", from: resolver.resolve("./runtime/server/live/useContentLive") }
+      ]);
+      for (const [name, method] of [["files", "get"], ["diff", "get"], ["status", "get"], ["commit", "post"], ["promote", "post"], ["invalidate", "post"]]) {
+        addServerHandler({
+          route: `/__nuxt_content/_live/${name}`,
+          method,
+          handler: resolver.resolve(`./runtime/server/live/routes/${name}.${method}`)
+        });
+      }
+    }
     addTemplate(fullDatabaseRawDumpTemplate(manifest));
     nuxt.options.alias = defu$1(nuxt.options.alias, {
       "#content/components": addTemplate(componentsManifestTemplate(manifest)).dst,

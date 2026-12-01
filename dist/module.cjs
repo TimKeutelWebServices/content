@@ -68,7 +68,7 @@ const micromatch__default = /*#__PURE__*/_interopDefaultCompat(micromatch);
 const cloudflareD1Connector__default = /*#__PURE__*/_interopDefaultCompat(cloudflareD1Connector);
 const slugify__default = /*#__PURE__*/_interopDefaultCompat(slugify);
 
-const version = "3.15.2-live.1";
+const version = "3.15.2-live.2";
 
 async function downloadGitRepository(url, cwd, auth, ref) {
   const cacheFile = pathe.join(cwd, ".content.cache.json");
@@ -1990,7 +1990,7 @@ function defineLocalSource(source) {
     _resolved: true,
     prefix: ufo.withoutTrailingSlash(ufo.withLeadingSlash(fixed)),
     prepare: async ({ rootDir }) => {
-      resolvedSource.cwd = source.cwd ? String(pathe.normalize(source.cwd)).replace(/^~~\//, rootDir) : pathe.join(rootDir, "content");
+      resolvedSource.cwd = source.cwd ? String(pathe.normalize(source.cwd)).replace(/^~~\//, rootDir) : contentDir(rootDir);
     },
     getKeys: async () => {
       const _keys = await tinyglobby.glob(source.include, { cwd: resolvedSource.cwd, ignore: getExcludedSourcePaths(source), dot: true, expandDirectories: false }).catch(() => []);
@@ -2057,7 +2057,7 @@ function defineCSVSource(source) {
     _resolved: true,
     prefix: ufo.withoutTrailingSlash(ufo.withLeadingSlash(fixed)),
     prepare: async ({ rootDir }) => {
-      resolvedSource.cwd = source.cwd ? String(pathe.normalize(source.cwd)).replace(/^~~\//, rootDir) : pathe.join(rootDir, "content");
+      resolvedSource.cwd = source.cwd ? String(pathe.normalize(source.cwd)).replace(/^~~\//, rootDir) : contentDir(rootDir);
     },
     getKeys: async () => {
       const _keys = await tinyglobby.glob(source.include, { cwd: resolvedSource.cwd, ignore: getExcludedSourcePaths(source), dot: true, expandDirectories: false }).catch(() => []);
@@ -2109,6 +2109,9 @@ function parseSourceBase(source) {
     fixed: fixPart || "",
     dynamic: "*" + rest.join("*")
   };
+}
+function contentDir(rootDir) {
+  return process.env.NUXT_CONTENT_LIVE_SOURCE_DIR || pathe.join(rootDir, "content");
 }
 
 const infoStandardSchema = {
@@ -3176,6 +3179,19 @@ const module$1 = kit.defineNuxtModule({
       { name: "queryCollectionItemSurroundings", from: resolver.resolve("./runtime/nitro") }
     ]);
     kit.addComponent({ name: "ContentRenderer", filePath: resolver.resolve("./runtime/components/ContentRenderer.vue") });
+    if (options.live) {
+      kit.addServerImports([
+        { name: "useContentLive", from: resolver.resolve("./runtime/server/live/useContentLive") },
+        { name: "markCacheStale", as: "markContentCacheStale", from: resolver.resolve("./runtime/server/live/useContentLive") }
+      ]);
+      for (const [name, method] of [["files", "get"], ["diff", "get"], ["status", "get"], ["commit", "post"], ["promote", "post"], ["invalidate", "post"]]) {
+        kit.addServerHandler({
+          route: `/__nuxt_content/_live/${name}`,
+          method,
+          handler: resolver.resolve(`./runtime/server/live/routes/${name}.${method}`)
+        });
+      }
+    }
     kit.addTemplate(fullDatabaseRawDumpTemplate(manifest));
     nuxt.options.alias = defu__default(nuxt.options.alias, {
       "#content/components": kit.addTemplate(componentsManifestTemplate(manifest)).dst,

@@ -1,7 +1,7 @@
 {
   "name": "@nuxt/content",
   "configKey": "content",
-  "version": "3.15.2-live.1",
+  "version": "3.15.2-live.2",
   "compatibility": {
     "nuxt": ">=4.1.0 || ^3.19.0"
   },
