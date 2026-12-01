@@ -68,7 +68,7 @@ const micromatch__default = /*#__PURE__*/_interopDefaultCompat(micromatch);
 const cloudflareD1Connector__default = /*#__PURE__*/_interopDefaultCompat(cloudflareD1Connector);
 const slugify__default = /*#__PURE__*/_interopDefaultCompat(slugify);
 
-const version = "3.15.2-live.2";
+const version = "3.15.2-live.3";
 
 async function downloadGitRepository(url, cwd, auth, ref) {
   const cacheFile = pathe.join(cwd, ".content.cache.json");
@@ -3179,11 +3179,11 @@ const module$1 = kit.defineNuxtModule({
       { name: "queryCollectionItemSurroundings", from: resolver.resolve("./runtime/nitro") }
     ]);
     kit.addComponent({ name: "ContentRenderer", filePath: resolver.resolve("./runtime/components/ContentRenderer.vue") });
+    kit.addServerImports([
+      { name: "useContentLive", from: resolver.resolve("./runtime/server/live/useContentLive") },
+      { name: "markCacheStale", as: "markContentCacheStale", from: resolver.resolve("./runtime/server/live/useContentLive") }
+    ]);
     if (options.live) {
-      kit.addServerImports([
-        { name: "useContentLive", from: resolver.resolve("./runtime/server/live/useContentLive") },
-        { name: "markCacheStale", as: "markContentCacheStale", from: resolver.resolve("./runtime/server/live/useContentLive") }
-      ]);
       for (const [name, method] of [["files", "get"], ["diff", "get"], ["status", "get"], ["commit", "post"], ["promote", "post"], ["invalidate", "post"]]) {
         kit.addServerHandler({
           route: `/__nuxt_content/_live/${name}`,

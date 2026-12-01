@@ -49,7 +49,7 @@ import { provider } from 'std-env';
 import { tmpdir } from 'node:os';
 import { zodToJsonSchema, ignoreOverride } from 'zod-to-json-schema';
 
-const version = "3.15.2-live.2";
+const version = "3.15.2-live.3";
 
 async function downloadGitRepository(url, cwd, auth, ref) {
   const cacheFile = join(cwd, ".content.cache.json");
@@ -3160,11 +3160,11 @@ const module$1 = defineNuxtModule({
       { name: "queryCollectionItemSurroundings", from: resolver.resolve("./runtime/nitro") }
     ]);
     addComponent({ name: "ContentRenderer", filePath: resolver.resolve("./runtime/components/ContentRenderer.vue") });
+    addServerImports([
+      { name: "useContentLive", from: resolver.resolve("./runtime/server/live/useContentLive") },
+      { name: "markCacheStale", as: "markContentCacheStale", from: resolver.resolve("./runtime/server/live/useContentLive") }
+    ]);
     if (options.live) {
-      addServerImports([
-        { name: "useContentLive", from: resolver.resolve("./runtime/server/live/useContentLive") },
-        { name: "markCacheStale", as: "markContentCacheStale", from: resolver.resolve("./runtime/server/live/useContentLive") }
-      ]);
       for (const [name, method] of [["files", "get"], ["diff", "get"], ["status", "get"], ["commit", "post"], ["promote", "post"], ["invalidate", "post"]]) {
         addServerHandler({
           route: `/__nuxt_content/_live/${name}`,

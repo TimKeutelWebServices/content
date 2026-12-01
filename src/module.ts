@@ -147,11 +147,13 @@ export default defineNuxtModule<ModuleOptions>({
     addComponent({ name: 'ContentRenderer', filePath: resolver.resolve('./runtime/components/ContentRenderer.vue') })
 
     // Live content: store API for Nuxt Studio, promotion, cache invalidation (POSTGRES-LIVE.md).
+    // The import is always registered, so app code using it also compiles
+    // without `live` (e.g. `nuxt dev` on files); calling it needs a database.
+    addServerImports([
+      { name: 'useContentLive', from: resolver.resolve('./runtime/server/live/useContentLive') },
+      { name: 'markCacheStale', as: 'markContentCacheStale', from: resolver.resolve('./runtime/server/live/useContentLive') },
+    ])
     if (options.live) {
-      addServerImports([
-        { name: 'useContentLive', from: resolver.resolve('./runtime/server/live/useContentLive') },
-        { name: 'markCacheStale', as: 'markContentCacheStale', from: resolver.resolve('./runtime/server/live/useContentLive') },
-      ])
       for (const [name, method] of [['files', 'get'], ['diff', 'get'], ['status', 'get'], ['commit', 'post'], ['promote', 'post'], ['invalidate', 'post']] as const) {
         addServerHandler({
           route: `/__nuxt_content/_live/${name}`,
