@@ -1,16 +1,19 @@
 export const FILES_TABLE = "_nuxt_content_live_files";
 export const REVISIONS_TABLE = "_nuxt_content_live_revisions";
 export const STATE_TABLE = "_nuxt_content_live_state";
+function invalid(message) {
+  return Object.assign(new Error(`[nuxt-content-live] ${message}`), { statusCode: 400, statusMessage: message });
+}
 export function assertEnv(env) {
   if (!/^[a-z][a-z0-9_]{0,30}$/.test(env)) {
-    throw new Error(`[nuxt-content-live] invalid environment name "${env}"`);
+    throw invalid(`invalid environment name "${env}"`);
   }
   return env;
 }
 export function assertPath(path) {
   const clean = path.replace(/^\/+/, "");
   if (!clean || clean.split("/").some((part) => part === ".." || part === "") || clean.includes("\0")) {
-    throw new Error(`[nuxt-content-live] invalid content path "${path}"`);
+    throw invalid(`invalid content path "${path}"`);
   }
   return clean;
 }
