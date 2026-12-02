@@ -144,7 +144,7 @@ Connector setzt `search_path` darauf.
 | Route | |
 |---|---|
 | `GET /__nuxt_content/_live/files?path=&env=` | Datei + `rev` (ohne `path`: Liste) |
-| `POST /__nuxt_content/_live/commit` | `{ env, message, files: [{ path, content \| null, rev? }] }` — speichert, baut `env` neu, invalidiert; 409 bei veraltetem `rev` |
+| `POST /__nuxt_content/_live/commit` | `{ env, message, files: [{ path, content \| null, rev? }] }` — speichert, baut `env` neu, invalidiert; 409 bei veraltetem `rev` — außer die Datei steht schon genau so da (eine wiederholte Speicherung, deren erste Antwort verloren ging, ist kein Konflikt) |
 | `GET /__nuxt_content/_live/diff?from=preview&to=prod` | was ein Übernehmen ändern würde |
 | `POST /__nuxt_content/_live/promote` | `{ from, to, paths?, message? }` |
 | `GET /__nuxt_content/_live/status?env=` | `revision`, `materializedRevision`, `upToDate` |
