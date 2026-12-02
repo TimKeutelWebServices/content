@@ -68,7 +68,7 @@ const micromatch__default = /*#__PURE__*/_interopDefaultCompat(micromatch);
 const cloudflareD1Connector__default = /*#__PURE__*/_interopDefaultCompat(cloudflareD1Connector);
 const slugify__default = /*#__PURE__*/_interopDefaultCompat(slugify);
 
-const version = "3.15.2-live.5";
+const version = "3.15.2-live.6";
 
 async function downloadGitRepository(url, cwd, auth, ref) {
   const cacheFile = pathe.join(cwd, ".content.cache.json");

@@ -89,6 +89,10 @@ export async function commitFiles(pool, env, changes, options = {}) {
       const path = assertPath(change.path);
       const { rows } = await client.query(`SELECT rev, content FROM ${s}.${FILES_TABLE} WHERE path = $1 FOR UPDATE`, [path]);
       const current = rows[0];
+      if (change.content === null ? !current : current?.content === change.content) {
+        result.push({ path, rev: current?.rev ?? null });
+        continue;
+      }
       if (change.rev !== void 0 && (current?.rev ?? 0) !== change.rev) {
         throw new ConflictError(path, change.rev, current?.rev ?? null);
       }
@@ -103,10 +107,6 @@ export async function commitFiles(pool, env, changes, options = {}) {
           [path, current.rev + 1, options.author ?? null, options.message ?? null]
         );
         result.push({ path, rev: null });
-        continue;
-      }
-      if (current?.content === change.content) {
-        result.push({ path, rev: current.rev });
         continue;
       }
       const rev = (current?.rev ?? 0) + 1;

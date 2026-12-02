@@ -124,6 +124,14 @@ export async function commitFiles(pool: pg.Pool, env: string, changes: FileChang
       const path = assertPath(change.path)
       const { rows } = await client.query(`SELECT rev, content FROM ${s}.${FILES_TABLE} WHERE path = $1 FOR UPDATE`, [path])
       const current = rows[0] as { rev: number, content: string } | undefined
+      // Already in the wanted state: a no-op, never a conflict. This makes a
+      // retried save idempotent — when the first attempt was stored but its
+      // response never reached the editor (connection cut), the retry still
+      // carries the old rev and would otherwise be rejected as a conflict.
+      if (change.content === null ? !current : current?.content === change.content) {
+        result.push({ path, rev: current?.rev ?? null })
+        continue
+      }
       if (change.rev !== undefined && (current?.rev ?? 0) !== change.rev) {
         throw new ConflictError(path, change.rev, current?.rev ?? null)
       }
@@ -136,10 +144,6 @@ export async function commitFiles(pool: pg.Pool, env: string, changes: FileChang
         await client.query(`INSERT INTO ${s}.${REVISIONS_TABLE} (path, content, rev, author, message) VALUES ($1, NULL, $2, $3, $4)`,
           [path, current.rev + 1, options.author ?? null, options.message ?? null])
         result.push({ path, rev: null })
-        continue
-      }
-      if (current?.content === change.content) {
-        result.push({ path, rev: current.rev })
         continue
       }
       const rev = (current?.rev ?? 0) + 1
