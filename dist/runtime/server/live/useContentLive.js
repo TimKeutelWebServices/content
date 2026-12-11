@@ -13,7 +13,7 @@ import {
   listFiles,
   promote
 } from "../../internal/live-store.js";
-import { isDerivedList, isKeyOf, pageCacheKey, sitemapPaths } from "../../internal/live-cache.js";
+import { isDerivedList, isKeyOf, isPage, pageCacheKey, sitemapPaths } from "../../internal/live-cache.js";
 import { useNitroApp, useRuntimeConfig, useStorage } from "#imports";
 let pool;
 function usePool() {
@@ -124,19 +124,23 @@ export async function markCacheStale() {
   const cache = useStorage("cache");
   const keys = (await cache.getKeys("nitro")).filter((k) => k.startsWith("nitro:routes:") || k.startsWith("nitro:handlers:"));
   const pages = [];
+  let marked = 0;
   let removed = 0;
   for (const key of keys) {
     const entry = await cache.getItem(key);
     if (!entry || typeof entry !== "object" || !("mtime" in entry)) {
       continue;
     }
-    if (isDerivedList(entry)) {
+    if (isDerivedList(key, entry)) {
       await cache.removeItem(key);
       removed++;
       continue;
     }
     await cache.setItem(key, { ...entry, mtime: 0 });
-    pages.push(key);
+    marked++;
+    if (isPage(entry)) {
+      pages.push(key);
+    }
   }
   const nitro = useNitroApp();
   const headers = { "x-internal-request": "1" };
@@ -145,7 +149,7 @@ export async function markCacheStale() {
   if (paths.length) {
     const listed = new Set(paths.map(pageCacheKey));
     for (const key of pages) {
-      if (key.startsWith("nitro:routes:") && !isKeyOf(key, listed)) {
+      if (!isKeyOf(key, listed)) {
         await cache.removeItem(key);
         removed++;
       }
@@ -157,7 +161,7 @@ export async function markCacheStale() {
       });
     }
   })();
-  return { marked: pages.length, removed, warming: paths.length };
+  return { marked, removed, warming: paths.length };
 }
 export function useContentLive() {
   const db = usePool();

@@ -11,8 +11,14 @@ export function pageCacheKey(path) {
 export function isKeyOf(storageKey, pageKeys) {
   return storageKey.replace(/\.json$/, "").split(":").some((segment) => pageKeys.has(segment));
 }
-export function isDerivedList(entry) {
-  return /^(?:text\/(?:xml|plain)|application\/.*(?:xml|json))/.test(String(entry.value?.headers?.["content-type"] ?? ""));
+function contentType(entry) {
+  return String(entry.value?.headers?.["content-type"] ?? "");
+}
+export function isPage(entry) {
+  return contentType(entry).startsWith("text/html");
+}
+export function isDerivedList(storageKey, entry) {
+  return /^(?:text\/(?:xml|plain)|application\/.*xml)/.test(contentType(entry)) || storageKey.split(":").some((segment) => segment.startsWith("__sitemap__"));
 }
 export function sitemapPaths(xml) {
   return [...new Set([...xml.matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]*)?<\/loc>/g)].map((m) => m[1] || "/"))].filter((p) => !/\.\w+$/.test(p));
