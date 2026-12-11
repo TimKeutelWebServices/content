@@ -25,13 +25,26 @@ export function isKeyOf(storageKey: string, pageKeys: Set<string>): boolean {
   return storageKey.replace(/\.json$/, '').split(':').some(segment => pageKeys.has(segment))
 }
 
+export interface CachedRoute { value?: { headers?: Record<string, unknown> } }
+
+function contentType(entry: CachedRoute): string {
+  return String(entry.value?.headers?.['content-type'] ?? '')
+}
+
+/** A rendered page, as opposed to the data routes a render reads (image sizes, icons) — those stay. */
+export function isPage(entry: CachedRoute): boolean {
+  return contentType(entry).startsWith('text/html')
+}
+
 /**
- * Lists derived from the content (sitemap and its sources, feeds, llms.txt):
- * one stale answer is already wrong, and they are cheap to build — dropped, not
- * marked.
+ * Lists derived from the content (sitemap and the sources it reads, feeds,
+ * llms.txt): one stale answer is already wrong, and they are cheap to build —
+ * dropped, not marked. Other JSON is left alone: an app caches expensive
+ * lookups there that a content change does not touch.
  */
-export function isDerivedList(entry: { value?: { headers?: Record<string, unknown> } }): boolean {
-  return /^(?:text\/(?:xml|plain)|application\/.*(?:xml|json))/.test(String(entry.value?.headers?.['content-type'] ?? ''))
+export function isDerivedList(storageKey: string, entry: CachedRoute): boolean {
+  return /^(?:text\/(?:xml|plain)|application\/.*xml)/.test(contentType(entry))
+    || storageKey.split(':').some(segment => segment.startsWith('__sitemap__'))
 }
 
 /** The paths of a sitemap's pages (files such as images or nested sitemaps left out). */

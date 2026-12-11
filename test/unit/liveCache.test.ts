@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDerivedList, isKeyOf, pageCacheKey, sitemapPaths } from '../../src/runtime/internal/live-cache'
+import { isDerivedList, isKeyOf, isPage, pageCacheKey, sitemapPaths } from '../../src/runtime/internal/live-cache'
 
 describe('live page cache', () => {
   it('reads the page paths out of a sitemap', () => {
@@ -24,14 +24,18 @@ describe('live page cache', () => {
     expect(isKeyOf(key('/?video=x'), listed)).toBe(false)
   })
 
-  it('drops derived lists, keeps pages and images', () => {
+  it('drops derived lists, keeps the data routes a render reads', () => {
     const entry = (type: string) => ({ value: { headers: { 'content-type': type } } })
-    expect(isDerivedList(entry('text/xml; charset=UTF-8'))).toBe(true)
-    expect(isDerivedList(entry('application/json'))).toBe(true)
-    expect(isDerivedList(entry('text/plain; charset=utf-8'))).toBe(true)
-    expect(isDerivedList(entry('text/html;charset=utf-8'))).toBe(false)
-    expect(isDerivedList(entry('application/rss+xml'))).toBe(true)
-    expect(isDerivedList(entry('image/svg+xml'))).toBe(false)
-    expect(isDerivedList({})).toBe(false)
+    const key = (path: string) => `nitro:routes:_:${pageCacheKey(path)}.json`
+    expect(isDerivedList(key('/sitemap.xml'), entry('text/xml; charset=UTF-8'))).toBe(true)
+    expect(isDerivedList(key('/blogs/feed.xml'), entry('application/rss+xml'))).toBe(true)
+    expect(isDerivedList(key('/llms.txt'), entry('text/plain; charset=utf-8'))).toBe(true)
+    expect(isDerivedList(key('/__sitemap__/nuxt-content-urls.json'), entry('application/json'))).toBe(true)
+    expect(isDerivedList(key('/api/imageSize?src=a'), entry('application/json'))).toBe(false)
+    expect(isDerivedList(key('/logo.svg'), entry('image/svg+xml'))).toBe(false)
+    expect(isDerivedList(key('/blogs'), entry('text/html;charset=utf-8'))).toBe(false)
+    expect(isPage(entry('text/html;charset=utf-8'))).toBe(true)
+    expect(isPage(entry('application/json'))).toBe(false)
+    expect(isPage({})).toBe(false)
   })
 })

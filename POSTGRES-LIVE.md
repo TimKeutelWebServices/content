@@ -155,7 +155,8 @@ abgelaufen markiert (einmal noch der alte Stand, im Hintergrund neu gerendert) u
 Alle anderen Seiten werden **entfernt** — sonst bliebe eine gelöschte Seite für immer online: ihr
 Neu-Rendern endet mit 404, Antworten ab 400 speichert Nitro nie, und mit `swr` liefert es dann
 weiter den alten Eintrag aus. Aus dem Inhalt abgeleitete Listen (Sitemap samt Quellen, Feeds,
-`llms.txt`) werden ebenfalls entfernt. Ohne lesbare Sitemap wird nichts entfernt, nur markiert.
+`llms.txt`) werden ebenfalls entfernt; andere JSON-Routen (Bildmaße, Icons) nur als abgelaufen
+markiert. Ohne lesbare Sitemap wird nichts entfernt, nur markiert.
 
 Wer darf, entscheidet die App: Ein Nitro-Hook `content:live:authorize` setzt `ctx.allowed`
 (und `ctx.author` für die History); ohne Freigabe antworten die Routen 404. In eigenem

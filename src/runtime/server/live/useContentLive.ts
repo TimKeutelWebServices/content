@@ -18,7 +18,7 @@ import {
   commitFiles, currentRevision, diffEnvironments, ensureStore, getFile, getState, history, listFiles, promote,
   type CommitOptions, type FileChange,
 } from '../../internal/live-store'
-import { isDerivedList, isKeyOf, pageCacheKey, sitemapPaths } from '../../internal/live-cache'
+import { isDerivedList, isKeyOf, isPage, pageCacheKey, sitemapPaths, type CachedRoute } from '../../internal/live-cache'
 import { useNitroApp, useRuntimeConfig, useStorage } from '#imports'
 
 export type LiveAction = 'read' | 'write' | 'promote' | 'invalidate'
@@ -169,19 +169,23 @@ export async function markCacheStale(): Promise<{ marked: number, removed: numbe
   const cache = useStorage('cache')
   const keys = (await cache.getKeys('nitro')).filter(k => k.startsWith('nitro:routes:') || k.startsWith('nitro:handlers:'))
   const pages: string[] = []
+  let marked = 0
   let removed = 0
   for (const key of keys) {
-    const entry = await cache.getItem<{ mtime?: number, value?: { headers?: Record<string, unknown> } }>(key)
+    const entry = await cache.getItem<CachedRoute & { mtime?: number }>(key)
     if (!entry || typeof entry !== 'object' || !('mtime' in entry)) {
       continue
     }
-    if (isDerivedList(entry)) {
+    if (isDerivedList(key, entry)) {
       await cache.removeItem(key)
       removed++
       continue
     }
     await cache.setItem(key, { ...entry, mtime: 0 })
-    pages.push(key)
+    marked++
+    if (isPage(entry)) {
+      pages.push(key)
+    }
   }
 
   const nitro = useNitroApp()
@@ -193,7 +197,7 @@ export async function markCacheStale(): Promise<{ marked: number, removed: numbe
   if (paths.length) {
     const listed = new Set(paths.map(pageCacheKey))
     for (const key of pages) {
-      if (key.startsWith('nitro:routes:') && !isKeyOf(key, listed)) {
+      if (!isKeyOf(key, listed)) {
         await cache.removeItem(key)
         removed++
       }
@@ -206,7 +210,7 @@ export async function markCacheStale(): Promise<{ marked: number, removed: numbe
       await nitro.localFetch(path, { headers: { ...headers, accept: 'text/html' } }).catch(() => {})
     }
   })()
-  return { marked: pages.length, removed, warming: paths.length }
+  return { marked, removed, warming: paths.length }
 }
 
 export function useContentLive() {
