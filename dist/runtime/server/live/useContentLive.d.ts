@@ -27,13 +27,15 @@ export interface MaterializeOutcome {
 }
 export declare function materializeEnv(env: string): Promise<MaterializeOutcome>;
 /**
- * Marks every cached route of this server stale (nitro's cache treats
- * `mtime` older than the TTL as expired; with `swr` the stale page is served
- * once more and re-rendered in the background), then re-renders the sitemap
- * URLs so no visitor waits for a cold page.
+ * Brings this server's page cache in line with the content that was just
+ * materialized: pages are marked stale (served once more while they re-render)
+ * and warmed, lists derived from the content are dropped, and so is every page
+ * that is not in the new sitemap — a deleted or hidden entry answers with what
+ * the app says about a missing page right away, not with its old content.
  */
 export declare function markCacheStale(): Promise<{
     marked: number;
+    removed: number;
     warming: number;
 }>;
 export declare function useContentLive(): {

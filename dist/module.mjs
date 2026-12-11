@@ -49,7 +49,7 @@ import { provider } from 'std-env';
 import { tmpdir } from 'node:os';
 import { zodToJsonSchema, ignoreOverride } from 'zod-to-json-schema';
 
-const version = "3.15.2-live.6";
+const version = "3.15.2-live.7";
 
 async function downloadGitRepository(url, cwd, auth, ref) {
   const cacheFile = join(cwd, ".content.cache.json");

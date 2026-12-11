@@ -148,7 +148,14 @@ Connector setzt `search_path` darauf.
 | `GET /__nuxt_content/_live/diff?from=preview&to=prod` | was ein Übernehmen ändern würde |
 | `POST /__nuxt_content/_live/promote` | `{ from, to, paths?, message? }` |
 | `GET /__nuxt_content/_live/status?env=` | `revision`, `materializedRevision`, `upToDate` |
-| `POST /__nuxt_content/_live/invalidate` | nur mit Token: eigenen Seiten-Cache als abgelaufen markieren |
+| `POST /__nuxt_content/_live/invalidate` | nur mit Token: eigenen Seiten-Cache an den neuen Stand anpassen (siehe unten) |
+
+**Was mit dem Seiten-Cache passiert:** Seiten, die in der neuen `/sitemap.xml` stehen, werden als
+abgelaufen markiert (einmal noch der alte Stand, im Hintergrund neu gerendert) und vorgewärmt.
+Alle anderen Seiten werden **entfernt** — sonst bliebe eine gelöschte Seite für immer online: ihr
+Neu-Rendern endet mit 404, Antworten ab 400 speichert Nitro nie, und mit `swr` liefert es dann
+weiter den alten Eintrag aus. Aus dem Inhalt abgeleitete Listen (Sitemap samt Quellen, Feeds,
+`llms.txt`) werden ebenfalls entfernt. Ohne lesbare Sitemap wird nichts entfernt, nur markiert.
 
 Wer darf, entscheidet die App: Ein Nitro-Hook `content:live:authorize` setzt `ctx.allowed`
 (und `ctx.author` für die History); ohne Freigabe antworten die Routen 404. In eigenem

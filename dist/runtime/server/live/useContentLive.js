@@ -13,6 +13,7 @@ import {
   listFiles,
   promote
 } from "../../internal/live-store.js";
+import { isDerivedList, isKeyOf, pageCacheKey, sitemapPaths } from "../../internal/live-cache.js";
 import { useNitroApp, useRuntimeConfig, useStorage } from "#imports";
 let pool;
 function usePool() {
@@ -122,25 +123,41 @@ export function materializeEnv(env) {
 export async function markCacheStale() {
   const cache = useStorage("cache");
   const keys = (await cache.getKeys("nitro")).filter((k) => k.startsWith("nitro:routes:") || k.startsWith("nitro:handlers:"));
-  let marked = 0;
+  const pages = [];
+  let removed = 0;
   for (const key of keys) {
     const entry = await cache.getItem(key);
-    if (entry && typeof entry === "object" && "mtime" in entry) {
-      await cache.setItem(key, { ...entry, mtime: 0 });
-      marked++;
+    if (!entry || typeof entry !== "object" || !("mtime" in entry)) {
+      continue;
     }
+    if (isDerivedList(entry)) {
+      await cache.removeItem(key);
+      removed++;
+      continue;
+    }
+    await cache.setItem(key, { ...entry, mtime: 0 });
+    pages.push(key);
   }
   const nitro = useNitroApp();
   const headers = { "x-internal-request": "1" };
-  const sitemap = await nitro.localFetch("/sitemap.xml", { headers }).then((r) => r.text()).catch(() => "");
-  const paths = [...new Set([...sitemap.matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]))].filter((p) => !/\.\w+$/.test(p));
+  const sitemap = await nitro.localFetch("/sitemap.xml", { headers }).then((r) => r.ok ? r.text() : "").catch(() => "");
+  const paths = sitemapPaths(sitemap);
+  if (paths.length) {
+    const listed = new Set(paths.map(pageCacheKey));
+    for (const key of pages) {
+      if (key.startsWith("nitro:routes:") && !isKeyOf(key, listed)) {
+        await cache.removeItem(key);
+        removed++;
+      }
+    }
+  }
   void (async () => {
     for (const path of paths) {
       await nitro.localFetch(path, { headers: { ...headers, accept: "text/html" } }).catch(() => {
       });
     }
   })();
-  return { marked, warming: paths.length };
+  return { marked: pages.length, removed, warming: paths.length };
 }
 export function useContentLive() {
   const db = usePool();
