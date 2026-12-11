@@ -27,8 +27,10 @@ export function isKeyOf(storageKey: string, pageKeys: Set<string>): boolean {
 
 export interface CachedRoute { value?: { headers?: Record<string, unknown> } }
 
+/** Nitro stores header names the way the handler spelled them. */
 function contentType(entry: CachedRoute): string {
-  return String(entry.value?.headers?.['content-type'] ?? '')
+  const header = Object.entries(entry.value?.headers ?? {}).find(([name]) => name.toLowerCase() === 'content-type')
+  return String(header?.[1] ?? '')
 }
 
 /** A rendered page, as opposed to the data routes a render reads (image sizes, icons) — those stay. */

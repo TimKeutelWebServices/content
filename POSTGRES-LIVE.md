@@ -156,7 +156,8 @@ Alle anderen Seiten werden **entfernt** — sonst bliebe eine gelöschte Seite f
 Neu-Rendern endet mit 404, Antworten ab 400 speichert Nitro nie, und mit `swr` liefert es dann
 weiter den alten Eintrag aus. Aus dem Inhalt abgeleitete Listen (Sitemap samt Quellen, Feeds,
 `llms.txt`) werden ebenfalls entfernt; andere JSON-Routen (Bildmaße, Icons) nur als abgelaufen
-markiert. Ohne lesbare Sitemap wird nichts entfernt, nur markiert.
+markiert. Ohne lesbare Sitemap oder ohne Datenbank wird keine Seite
+entfernt, nur markiert.
 
 Wer darf, entscheidet die App: Ein Nitro-Hook `content:live:authorize` setzt `ctx.allowed`
 (und `ctx.author` für die History); ohne Freigabe antworten die Routen 404. In eigenem
