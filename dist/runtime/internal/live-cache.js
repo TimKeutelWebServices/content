@@ -12,7 +12,8 @@ export function isKeyOf(storageKey, pageKeys) {
   return storageKey.replace(/\.json$/, "").split(":").some((segment) => pageKeys.has(segment));
 }
 function contentType(entry) {
-  return String(entry.value?.headers?.["content-type"] ?? "");
+  const header = Object.entries(entry.value?.headers ?? {}).find(([name]) => name.toLowerCase() === "content-type");
+  return String(header?.[1] ?? "");
 }
 export function isPage(entry) {
   return contentType(entry).startsWith("text/html");

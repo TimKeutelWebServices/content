@@ -146,7 +146,8 @@ export async function markCacheStale() {
   const headers = { "x-internal-request": "1" };
   const sitemap = await nitro.localFetch("/sitemap.xml", { headers }).then((r) => r.ok ? r.text() : "").catch(() => "");
   const paths = sitemapPaths(sitemap);
-  if (paths.length) {
+  const databaseUp = await usePool().query("SELECT 1").then(() => true, () => false);
+  if (paths.length && databaseUp) {
     const listed = new Set(paths.map(pageCacheKey));
     for (const key of pages) {
       if (!isKeyOf(key, listed)) {

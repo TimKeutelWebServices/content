@@ -28,6 +28,7 @@ describe('live page cache', () => {
     const entry = (type: string) => ({ value: { headers: { 'content-type': type } } })
     const key = (path: string) => `nitro:routes:_:${pageCacheKey(path)}.json`
     expect(isDerivedList(key('/sitemap.xml'), entry('text/xml; charset=UTF-8'))).toBe(true)
+    expect(isDerivedList(key('/sitemap.xml'), { value: { headers: { 'Content-Type': 'text/xml' } } })).toBe(true)
     expect(isDerivedList(key('/blogs/feed.xml'), entry('application/rss+xml'))).toBe(true)
     expect(isDerivedList(key('/llms.txt'), entry('text/plain; charset=utf-8'))).toBe(true)
     expect(isDerivedList(key('/__sitemap__/nuxt-content-urls.json'), entry('application/json'))).toBe(true)

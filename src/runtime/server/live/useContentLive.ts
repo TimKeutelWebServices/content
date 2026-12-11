@@ -193,8 +193,10 @@ export async function markCacheStale(): Promise<{ marked: number, removed: numbe
   const sitemap = await nitro.localFetch('/sitemap.xml', { headers }).then(r => r.ok ? r.text() : '').catch(() => '')
   const paths = sitemapPaths(sitemap)
 
-  // Without a sitemap there is no telling which pages are gone: leave them stale.
-  if (paths.length) {
+  // Without a complete sitemap there is no telling which pages are gone: leave
+  // them stale. A database that is down leaves one that only lacks its entries.
+  const databaseUp = await usePool().query('SELECT 1').then(() => true, () => false)
+  if (paths.length && databaseUp) {
     const listed = new Set(paths.map(pageCacheKey))
     for (const key of pages) {
       if (!isKeyOf(key, listed)) {
